@@ -1,27 +1,30 @@
 # NWS Logger by rock826real
+
+# Required dependencies to run the logger
 import requests
 import os
 import time
 from datetime import datetime
+from geopy.geocoders import Nominatim
 
-
+# NWS Headers
 HEADERS = {
     'User-Agent': '(myweatherapp.com, contact@myweatherapp.com)',
     'Accept': 'application/geo+json',
 }
 
 
-# Choices you can select
-choices = ["[ 1 ]: All State Alerts Logger","[ 2 ]: Zone ID Alert Logger","[ 3 ]: Specific Alert Logger","[ 4 ]: Constant Alert Logger"]
+# Prints choices you can select in terminal/console
+choices = ["[ 1 ]: All State Alerts Logger","[ 2 ]: Zone ID Alert Logger","[ 3 ]: Specific Alert Logger","[ 4 ]: Constant Alert Logger (Zone ID)", "[ 5 ]: Constant Alert Logger (Location)"]
 
-# Prints the choices in console
+# Prints the choices in terminal/console
 for i in choices:
   print(i)
 
 # Loop that prompts the user to select a valid choice, or it prompts the user again (choices are stored in the array)
 while True:
    choice = input("Enter a choice: ").strip()
-   if choice in ["1", "2", "3", "4"]:
+   if choice in ["1", "2", "3", "4", "5"]:
       break
    print("Invalid choice, dumbass.")
 
@@ -53,7 +56,6 @@ def alerts():
          f.write(x['properties']['description'])
 
 # Function that executes when the user selects choice 2
-# This is a whole seperate function cuz I'm too lazy to merge it into the function above sorry lol
 def zoneidalerts():
    zone = input("Enter the zone ID (e.g. ILZ006): ").strip().upper()
    time = datetime.now().strftime("%I-%M-%S-%p").strip().strip('"').strip("'")
@@ -159,6 +161,7 @@ def specific():
           f.write(x['properties']['headline'] + '\n\n')
           f.write(x['properties']['description'])
 
+# Function that executes when the user selects choice 4
 def monitor_nws_warnings():
     zone = input("Enter the zone ID (e.g. ILZ006): ").strip().upper()
     poll_interval_seconds = int(input("Enter the interval in seconds (e.g. 60): ").strip())
@@ -183,7 +186,7 @@ def monitor_nws_warnings():
                     features = data.get('features', [])
                     
                     timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
-                    print(f'\n[{timestamp}] Polled API. Total active events: {len(features)}''\n')
+                    print(f'\n[{timestamp}] Called API. Total active events: {len(features)}''\n')
                     
                     for alert in features:
                         props = alert.get('properties', {})
@@ -220,7 +223,73 @@ def monitor_nws_warnings():
     except KeyboardInterrupt:
         print('\nMonitor stopped cleanly by user. Exiting.')
 
-# Code that gets executed per the user's choice
+# Function that executes when the user selects choice 5
+def monitor_nws_warnings_specific():
+    geolocator = Nominatim(user_agent="my_geocoder_app")
+
+    location_in = input("Enter your location (e.g. Chicago, IL): ").strip().upper()
+    poll_interval_seconds = int(input("Enter the interval in seconds (e.g. 60): ").strip())
+
+    location = geolocator.geocode(location_in)
+
+    headers = {
+        'User-Agent': '(myweatherapp.com, contact@myweatherapp.com)',
+        'Accept': 'application/geo+json',
+    }
+    
+    url = f'https://api.weather.gov/alerts?active=true&point={location.latitude}%2C{location.longitude}&limit=500'
+    
+    print(f"Starting NWS warning monitor for {location_in.upper()}. Interval: {poll_interval_seconds}s.")
+    print("Press Ctrl+C to stop.")
+    
+    try:
+        while True:
+            try:
+                response = requests.get(url, headers=headers, timeout=10)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    features = data.get('features', [])
+                    
+                    timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
+                    print(f'\n[{timestamp}] Called API. Total active events: {len(features)}''\n')
+                    
+                    for alert in features:
+                        props = alert.get('properties', {})
+                        event = props.get('event', '')
+
+                        if 'Warning' or 'Watch' or 'Advisory' or 'Outlook' in event:
+                            headline = props.get('headline', 'No headline available')
+                            area = props.get('areaDesc', 'Unknown area')
+                            desc = props.get('description', 'Desc not found')
+                            severity = props.get('severity', 'Unknown')
+                            instruction = props.get('instruction', 'Instructions not found')
+                            effective = props.get('effective', 'Unknown')
+                            expires = props.get('expires', 'Unknown')
+
+
+                            print(f'[{severity.upper()}] {event}''\n')
+                            print(f'Headline: {headline}''\n')
+                            print(f'Area(s) Affected: {area}''\n')
+                            print('\n********\n')
+                            print('Description: \n'f'{desc}''\n')
+                            print('\n********\n')
+                            print(f'Instruction(s): \n'f'{instruction}''\n')
+                            print('\n********\n')
+                            print(f'Issued: {effective}''\n')
+                            print(f'Expires: {expires}''\n')
+                else:
+                    print(f'Error: API returned status code {response.status_code}')
+                    
+            except requests.exceptions.RequestException as e:
+                print(f'Network error encountered: {e}')
+      
+            time.sleep(poll_interval_seconds)
+            
+    except KeyboardInterrupt:
+        print('\nMonitor stopped cleanly by user. Exiting.')
+
+# If statements that get executed per the user's choice
 if choice == "1":
  print("\033[H\033[2J", end="")
  alerts()
@@ -233,3 +302,6 @@ elif choice == "3":
 elif choice == "4":
  print("\033[H\033[2J", end="")
  monitor_nws_warnings()
+elif choice == "5":
+ print("\033[H\033[2J", end="")
+ monitor_nws_warnings_specific()
