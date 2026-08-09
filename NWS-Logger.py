@@ -13,9 +13,10 @@ HEADERS = {
     'Accept': 'application/geo+json',
 }
 
-
 # Prints choices you can select in terminal/console
-choices = ["[ 1 ]: All State Alerts Logger","[ 2 ]: Zone ID Alert Logger","[ 3 ]: Specific Alert Logger","[ 4 ]: Constant Alert Logger (Zone ID)", "[ 5 ]: Constant Alert Logger (Location)"]
+choices = ["[ 1 ]: Active Alerts Logger (State)","[ 2 ]: Active Alerts Logger (Zone ID)",
+           "[ 3 ]: Specific Alert Logger","[ 4 ]: Constant Alert Logger (Zone ID)", 
+           "[ 5 ]: Constant Alert Logger (Location)"]
 
 # Prints the choices in terminal/console
 for i in choices:
@@ -63,7 +64,7 @@ def zoneidalerts():
    path = input("Enter the path where you want to store the logs: ")
 
    
-   output_dir = os.path.join(path, "NWS Data", "zoneidalerts", f"zoneidalerts_{date}", f"zoneidalerts_{zone}", time)
+   output_dir = os.path.join(path, "NWS Data", "zone-id-alerts", f"zone-id-alerts_{date}", f"zone-id-alerts_{zone}", time)
      
    os.makedirs(output_dir, exist_ok=True)
    print("Saving files to:", output_dir)
@@ -90,7 +91,7 @@ def specific():
    date = datetime.now().strftime("%m-%d-%Y")
    path = input("Enter the path where you want to store the logs: ")
 
-   choices = ["[ 1 ]: Log By State","[ 2 ]: Log By Zone ID","[ 3 ]: Log All"]
+   choices = ["[ 1 ]: Log by State","[ 2 ]: Log by Zone ID","[ 3 ]: Log by Location","[ 4 ]: Log All"]
 
    for i in choices:
     print(i)
@@ -127,9 +128,7 @@ def specific():
         os.makedirs(output_dir, exist_ok=True)
         print("Saving files to:", output_dir)
         
-        
         response = requests.get(f'https://api.weather.gov/alerts?active=true&event={type}&zone={zoneid}&limit=500').json()
-        
         
         for i, x in enumerate(response['features'], start=1):
           print(x['properties']['headline'])
@@ -141,15 +140,33 @@ def specific():
              f.write(x['properties']['headline'] + '\n\n')
              f.write(x['properties']['description'])
    
-
    elif choice == "3":
+        geolocator = Nominatim(user_agent="my_geocoder_app")
+        location_in = input("Enter your location (e.g. Chicago, IL): ").strip().upper()
+        location = geolocator.geocode(location_in)
+
+        output_dir = os.path.join(path, "NWS Data", "specific-alerts", f"{typefilename}", f"{typefilename}_{date}", f"{typefilename}_{location_in}", time)
+        os.makedirs(output_dir, exist_ok=True)
+        print("Saving files to:", output_dir)
+                
+        response = requests.get(f'https://api.weather.gov/alerts?active=true&event={type}&point={location.latitude}%2C{location.longitude}&limit=500').json()
+                
+        for i, x in enumerate(response['features'], start=1):
+            print(x['properties']['headline'])
+            print('\n')
+            print(x['properties']['description'])
+            print('\n********\n')
+                
+            with open(os.path.join(output_dir, f"alert_{i}.txt"), 'w', encoding='utf-8') as f:
+                f.write(x['properties']['headline'] + '\n\n')
+                f.write(x['properties']['description'])
+
+   elif choice == "4":
      output_dir = os.path.join(path, "NWS Data", "specific-alerts", f"{typefilename}", f"{typefilename}_{date}", f"{typefilename}_all", time)
      os.makedirs(output_dir, exist_ok=True)
      print("Saving files to:", output_dir)
      
-     
      response = requests.get(f'https://api.weather.gov/alerts?active=true&event={type}&limit=500').json()
-     
      
      for i, x in enumerate(response['features'], start=1):
        print(x['properties']['headline'])
@@ -162,7 +179,7 @@ def specific():
           f.write(x['properties']['description'])
 
 # Function that executes when the user selects choice 4
-def monitor_nws_warnings():
+def monitor_nws_warnings_zone():
     zone = input("Enter the zone ID (e.g. ILZ006): ").strip().upper()
     poll_interval_seconds = int(input("Enter the interval in seconds (e.g. 60): ").strip())
 
@@ -201,7 +218,6 @@ def monitor_nws_warnings():
                             effective = props.get('effective', 'Unknown')
                             expires = props.get('expires', 'Unknown')
 
-
                             print(f'[{severity.upper()}] {event}''\n')
                             print(f'Headline: {headline}''\n')
                             print(f'Area(s) Affected: {area}''\n')
@@ -212,6 +228,7 @@ def monitor_nws_warnings():
                             print('\n********\n')
                             print(f'Issued: {effective}''\n')
                             print(f'Expires: {expires}''\n')
+
                 else:
                     print(f'Error: API returned status code {response.status_code}')
                     
@@ -224,7 +241,7 @@ def monitor_nws_warnings():
         print('\nMonitor stopped cleanly by user. Exiting.')
 
 # Function that executes when the user selects choice 5
-def monitor_nws_warnings_specific():
+def monitor_nws_warnings_location():
     geolocator = Nominatim(user_agent="my_geocoder_app")
 
     location_in = input("Enter your location (e.g. Chicago, IL): ").strip().upper()
@@ -246,7 +263,6 @@ def monitor_nws_warnings_specific():
         while True:
             try:
                 response = requests.get(url, headers=headers, timeout=10)
-                
                 if response.status_code == 200:
                     data = response.json()
                     features = data.get('features', [])
@@ -267,7 +283,6 @@ def monitor_nws_warnings_specific():
                             effective = props.get('effective', 'Unknown')
                             expires = props.get('expires', 'Unknown')
 
-
                             print(f'[{severity.upper()}] {event}''\n')
                             print(f'Headline: {headline}''\n')
                             print(f'Area(s) Affected: {area}''\n')
@@ -278,6 +293,7 @@ def monitor_nws_warnings_specific():
                             print('\n********\n')
                             print(f'Issued: {effective}''\n')
                             print(f'Expires: {expires}''\n')
+
                 else:
                     print(f'Error: API returned status code {response.status_code}')
                     
@@ -293,15 +309,19 @@ def monitor_nws_warnings_specific():
 if choice == "1":
  print("\033[H\033[2J", end="")
  alerts()
+
 elif choice == "2":
  print("\033[H\033[2J", end="")
  zoneidalerts()
+
 elif choice == "3":
  print("\033[H\033[2J", end="")
  specific()
+
 elif choice == "4":
  print("\033[H\033[2J", end="")
- monitor_nws_warnings()
+ monitor_nws_warnings_zone()
+
 elif choice == "5":
  print("\033[H\033[2J", end="")
- monitor_nws_warnings_specific()
+ monitor_nws_warnings_location()
