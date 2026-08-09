@@ -1,10 +1,17 @@
-You must install the following dependencies via terminal in order to run this program. The rest of the dependencies should
-already be installed through your system itself or your IDE. Commands to install the dependencies can be found below.
+## Dependencies
 
-Windows (Command Prompt):
+You must install the following dependencies via the terminal in order to run this program. The remaining dependencies are part of Python's standard library and should already be available through your Python installation or IDE.
+
+### Windows:
+
+```cmd
 python -m pip install requests geopy
+```
 
-Linux (Konsole):
+### Linux:
+
+```bash
 python3 -m pip install requests geopy
+```
 
-If there are any dependencies needed that I forgot to include in these commands, let me know. 
+If you encounter any missing dependencies that are not listed above, please let me know so they can be added to the installation commands.
