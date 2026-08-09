@@ -98,7 +98,7 @@ def specific():
 
    while True:
     choice = input("Enter a choice: ").strip()
-    if choice in ["1", "2","3"]:
+    if choice in ["1", "2","3", "4"]:
       break
     print("Invalid choice, dumbass.")
 
